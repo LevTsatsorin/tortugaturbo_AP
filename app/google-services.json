@@ -12,7 +12,20 @@
           "package_name": "com.example.tortugaturbo"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "11274974982-9k26tqsgs15m1h3q3n7c2b6kdtkbpr39.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.tortugaturbo",
+            "certificate_hash": "3e6af62595f80628d1448ae6f3915c4cc97afdb6"
+          }
+        },
+        {
+          "client_id": "11274974982-s1clfcho8gnm168isi2ousm9qvcpmb41.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAX0H3HMC6cF4DleYM_fx0whPneSSAdgGE"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "11274974982-s1clfcho8gnm168isi2ousm9qvcpmb41.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

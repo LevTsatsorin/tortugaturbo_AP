@@ -11,6 +11,7 @@ Lev Tsatsorin y Ainur Munasipov — Aplicaciones Móviles, TP2.
 ## Funcionalidades
 
 - Login y registro con Firebase Auth, sin cuentas duplicadas.
+- Ingreso con Google (Credential Manager): la primera vez crea la cuenta de Cliente.
 - Roles Cliente y Operador, con permisos distintos.
 - CRUD de usuarios: perfil propio, el operador gestiona cuentas y puede desactivarlas.
 - CRUD de envíos: crear, editar, cancelar y eliminar.
@@ -18,6 +19,7 @@ Lev Tsatsorin y Ainur Munasipov — Aplicaciones Móviles, TP2.
 - Tiempo real con Firestore: lo que pasa en un teléfono se ve en el otro al instante.
 - Notificaciones en cada novedad del envío.
 - QR: etiqueta del envío y escáner para buscarlo.
+- Mapa con el recorrido del envío (Mapbox): el paquete avanza en vivo sobre la ruta mientras está en tránsito.
 - Validaciones en todos los formularios.
 - Todos los textos de la interfaz en `strings.xml`.
 
@@ -28,6 +30,8 @@ Lev Tsatsorin y Ainur Munasipov — Aplicaciones Móviles, TP2.
 - WorkManager 2.12.0
 - ZXing core 3.5.3 (generación de QR)
 - Google code scanner 16.1.0 (lectura de QR)
+- Mapbox Maps SDK 11.36.1 (mapa)
+- Credential Manager 1.6.0 + Google ID 1.2.1 (ingreso con Google)
 - Android Gradle Plugin 9.4.0, minSdk 24, targetSdk 37
 
 ## Cómo ejecutarlo
@@ -36,7 +40,7 @@ Lev Tsatsorin y Ainur Munasipov — Aplicaciones Móviles, TP2.
 2. Esperá a que termine el Gradle sync.
 3. Corré la app en un emulador con imagen **Google Play** o en un celular real.
 
-`google-services.json` ya está incluido y hace falta conexión a internet. El escáner QR anda mucho mejor en un celular real.
+`google-services.json`, el token público de Mapbox y `app/debug.keystore` (para que el ingreso con Google funcione en cualquier máquina) ya están incluidos. Hace falta conexión a internet. El escáner QR anda mucho mejor en un celular real.
 
 ## Cuenta de demostración
 

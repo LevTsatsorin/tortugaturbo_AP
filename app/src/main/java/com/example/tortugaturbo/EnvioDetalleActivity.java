@@ -2,10 +2,16 @@ package com.example.tortugaturbo;
 
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.annotation.SuppressLint;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -28,12 +34,32 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.mapbox.geojson.Point;
+import com.mapbox.maps.CameraOptions;
+import com.mapbox.maps.EdgeInsets;
+import com.mapbox.maps.MapView;
+import com.mapbox.maps.Style;
+import com.mapbox.maps.extension.localization.StyleInterfaceExtensionKt;
+import com.mapbox.maps.extension.style.layers.properties.generated.IconAnchor;
+import com.mapbox.maps.plugin.annotation.AnnotationPlugin;
+import com.mapbox.maps.plugin.annotation.AnnotationsUtils;
+import com.mapbox.maps.plugin.annotation.generated.PointAnnotation;
+import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManager;
+import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManagerKt;
+import com.mapbox.maps.plugin.annotation.generated.PointAnnotationOptions;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationManager;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationManagerKt;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationOptions;
+import com.mapbox.maps.plugin.scalebar.ScaleBarUtils;
 
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+
+import kotlin.Unit;
 
 public class EnvioDetalleActivity extends AppCompatActivity {
 
@@ -64,6 +90,23 @@ public class EnvioDetalleActivity extends AppCompatActivity {
     private Button botonEliminar;
     private Button botonPausar;
     private Button botonAvanzar;
+    private View cardMapa;
+    private MapView mapa;
+    private PointAnnotationManager marcadores;
+    private PolylineAnnotationManager lineas;
+    private PointAnnotation paquete;
+    private String rutaMapa;
+    private final Handler reloj = new Handler(Looper.getMainLooper());
+    private final Runnable tic = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed() || envio == null) {
+                return;
+            }
+            moverPaquete();
+            programarTic();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,6 +147,7 @@ public class EnvioDetalleActivity extends AppCompatActivity {
         botonEliminar = findViewById(R.id.botonEliminar);
         botonPausar = findViewById(R.id.botonPausar);
         botonAvanzar = findViewById(R.id.botonAvanzar);
+        prepararMapa();
         textoEtiqueta.setText(tracking);
         botonEditar.setOnClickListener(v -> startActivity(new Intent(this, EnvioFormActivity.class)
                 .putExtra("ENVIO_ID", tracking)));
@@ -118,6 +162,109 @@ public class EnvioDetalleActivity extends AppCompatActivity {
         }, envio.isPausado() ? R.string.detalle_reanudado : R.string.detalle_pausado));
         botonAvanzar.setOnClickListener(v -> enviar(r -> EnviosFirestore.avanzar(envio, r), R.string.detalle_avanzado));
         generarQr();
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void prepararMapa() {
+        cardMapa = findViewById(R.id.cardMapa);
+        mapa = findViewById(R.id.detalleMapa);
+        mapa.getMapboxMap().loadStyle(Style.DARK, estilo -> StyleInterfaceExtensionKt.localizeLabels(estilo, AR));
+        ScaleBarUtils.getScaleBar(mapa).setEnabled(false);
+        AnnotationPlugin anotaciones = AnnotationsUtils.getAnnotations(mapa);
+        lineas = PolylineAnnotationManagerKt.createPolylineAnnotationManager(anotaciones, null);
+        marcadores = PointAnnotationManagerKt.createPointAnnotationManager(anotaciones, null);
+        mapa.setOnTouchListener((v, ev) -> {
+            int accion = ev.getActionMasked();
+            if (accion == MotionEvent.ACTION_DOWN) {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+            } else if (accion == MotionEvent.ACTION_UP || accion == MotionEvent.ACTION_CANCEL) {
+                v.getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return false;
+        });
+    }
+
+    private void mostrarMapa(Envio e) {
+        Ciudad origen;
+        Ciudad destino;
+        try {
+            origen = Ciudad.valueOf(e.getOrigen());
+            destino = Ciudad.valueOf(e.getDestino());
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            cardMapa.setVisibility(View.GONE);
+            return;
+        }
+        cardMapa.setVisibility(View.VISIBLE);
+        String ruta = origen.name() + ">" + destino.name();
+        if (!ruta.equals(rutaMapa)) {
+            rutaMapa = ruta;
+            marcadores.deleteAll();
+            lineas.deleteAll();
+            paquete = null;
+            Point a = Point.fromLngLat(origen.getLng(), origen.getLat());
+            Point b = Point.fromLngLat(destino.getLng(), destino.getLat());
+            List<Point> puntos = Arrays.asList(a, b);
+            lineas.create(new PolylineAnnotationOptions().withPoints(puntos)
+                    .withLineColor(ContextCompat.getColor(this, R.color.turbo_naranja)).withLineWidth(4.0));
+            marcadores.create(new PointAnnotationOptions().withPoint(a).withIconAnchor(IconAnchor.BOTTOM)
+                    .withIconImage(icono(R.drawable.ic_place, R.color.tortuga_verde)));
+            marcadores.create(new PointAnnotationOptions().withPoint(b).withIconAnchor(IconAnchor.BOTTOM)
+                    .withIconImage(icono(R.drawable.ic_place, R.color.turbo_amarillo)));
+            double borde = 48 * getResources().getDisplayMetrics().density;
+            mapa.getMapboxMap().cameraForCoordinates(puntos, new CameraOptions.Builder().build(),
+                    new EdgeInsets(borde, borde, borde, borde), null, null, camara -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            mapa.getMapboxMap().setCamera(camara);
+                        }
+                        return Unit.INSTANCE;
+                    });
+        }
+        moverPaquete();
+        programarTic();
+    }
+
+    private void moverPaquete() {
+        double[] p = PosicionEnvio.calcular(envio, System.currentTimeMillis());
+        if (p == null) {
+            if (paquete != null) {
+                marcadores.delete(paquete);
+                paquete = null;
+            }
+            return;
+        }
+        Point punto = Point.fromLngLat(p[1], p[0]);
+        if (paquete == null) {
+            paquete = marcadores.create(new PointAnnotationOptions().withPoint(punto)
+                    .withIconImage(insignia()));
+        } else {
+            paquete.setPoint(punto);
+            marcadores.update(paquete);
+        }
+    }
+
+    private void programarTic() {
+        reloj.removeCallbacks(tic);
+        if (envio != null && PosicionEnvio.enMovimiento(envio)) {
+            reloj.postDelayed(tic, 1000);
+        }
+    }
+
+    private Bitmap icono(int dibujo, int color) {
+        Drawable d = ContextCompat.getDrawable(this, dibujo).mutate();
+        d.setTint(ContextCompat.getColor(this, color));
+        return dibujar(d, 32);
+    }
+
+    private Bitmap insignia() {
+        return dibujar(ContextCompat.getDrawable(this, R.drawable.ic_marcador_paquete), 44);
+    }
+
+    private Bitmap dibujar(Drawable d, int dp) {
+        int lado = Math.round(dp * getResources().getDisplayMetrics().density);
+        Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, lado, lado);
+        d.draw(new Canvas(b));
+        return b;
     }
 
     private void generarQr() {
@@ -138,6 +285,10 @@ public class EnvioDetalleActivity extends AppCompatActivity {
         super.onStart();
         if (tracking == null || Sesion.actual() == null) {
             return;
+        }
+        if (envio != null) {
+            moverPaquete();
+            programarTic();
         }
         escuchaSesion = Sesion.vigilar(this, () -> {
             if (envio != null) {
@@ -173,6 +324,7 @@ public class EnvioDetalleActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        reloj.removeCallbacks(tic);
         cerrarDialogo();
         if (escuchaSesion != null) {
             escuchaSesion.remove();
@@ -231,6 +383,7 @@ public class EnvioDetalleActivity extends AppCompatActivity {
         textoProximo.setVisibility(proximo == null ? View.GONE : View.VISIBLE);
         textoProximo.setText(proximo);
 
+        mostrarMapa(e);
         mostrarTimeline(e);
         aplicarBotones(e, estado);
     }
