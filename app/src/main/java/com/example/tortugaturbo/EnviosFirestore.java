@@ -259,7 +259,6 @@ public final class EnviosFirestore {
     public static void pausar(Envio e, Resultado<Void> r) {
         esperar(doc(e.getTracking()).update(
                         "pausado", true,
-                        "proximoPasoEn", null,
                         "actualizadoEn", Timestamp.now()), null, r);
     }
 

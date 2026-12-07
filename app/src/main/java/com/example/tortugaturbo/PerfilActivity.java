@@ -25,7 +25,13 @@ import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -36,8 +42,14 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.auth.UserInfo;
 
 import java.util.function.Consumer;
 
@@ -465,6 +477,11 @@ public class PerfilActivity extends AppCompatActivity {
     }
 
     private void confirmarEliminar() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null && soloGoogle(user)) {
+            confirmarEliminarGoogle();
+            return;
+        }
         View vista = LayoutInflater.from(this).inflate(R.layout.dialog_password, null);
         EditText campo = vista.findViewById(R.id.campoPassword);
         TextInputLayout til = vista.findViewById(R.id.tilPassword);
@@ -482,43 +499,111 @@ public class PerfilActivity extends AppCompatActivity {
                 til.setError(getString(R.string.error_password_vacia));
                 return;
             }
-            botonesDialogo(dialogo, false);
-            ocupado(true);
-            if (escuchaSesion != null) {
-                escuchaSesion.remove();
-                escuchaSesion = null;
+            FirebaseUser actual = FirebaseAuth.getInstance().getCurrentUser();
+            if (actual == null || actual.getEmail() == null) {
+                til.setError(getString(R.string.error_generico));
+                return;
             }
-            UsuariosFirestore.eliminarMiCuenta(password, new Resultado<Void>() {
-                @Override
-                public void ok(Void x) {
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-                    dialogo.dismiss();
-                    new MaterialAlertDialogBuilder(PerfilActivity.this)
-                            .setTitle(R.string.perfil_eliminada_titulo)
-                            .setMessage(R.string.perfil_eliminada_mensaje)
-                            .setCancelable(false)
-                            .setPositiveButton(R.string.accion_entendido, (dd, w) -> Sesion.cerrar(PerfilActivity.this))
-                            .show();
-                }
-
-                @Override
-                public void error(Exception e) {
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-                    ocupado(false);
-                    botonesDialogo(dialogo, true);
-                    if (escuchaSesion == null) {
-                        escuchaSesion = Sesion.vigilar(PerfilActivity.this, null);
-                    }
-                    boolean credencial = e instanceof FirebaseAuthInvalidCredentialsException || e instanceof FirebaseAuthInvalidUserException;
-                    til.setError(credencial ? getString(R.string.error_password_incorrecta) : UsuariosFirestore.mensajeError(PerfilActivity.this, e));
-                }
-            });
+            botonesDialogo(dialogo, false);
+            eliminarCuenta(EmailAuthProvider.getCredential(actual.getEmail(), password), dialogo, til);
         }));
         dialogo.show();
+    }
+
+    private static boolean soloGoogle(FirebaseUser user) {
+        boolean google = false;
+        for (UserInfo info : user.getProviderData()) {
+            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                return false;
+            }
+            if (GoogleAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                google = true;
+            }
+        }
+        return google;
+    }
+
+    private void confirmarEliminarGoogle() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.perfil_eliminar_titulo)
+                .setMessage(R.string.perfil_eliminar_google_mensaje)
+                .setNegativeButton(R.string.accion_cancelar, null)
+                .setPositiveButton(R.string.perfil_eliminar_confirmar, (d, w) -> reautenticarGoogle())
+                .show();
+    }
+
+    private void reautenticarGoogle() {
+        ocupado(true);
+        CredentialManager.create(this).getCredentialAsync(this, LoginActivity.pedidoGoogle(this), null, ContextCompat.getMainExecutor(this),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse respuesta) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        String idToken = LoginActivity.idTokenGoogle(respuesta.getCredential());
+                        if (idToken == null) {
+                            ocupado(false);
+                            Toast.makeText(PerfilActivity.this, getString(R.string.error_google), Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        eliminarCuenta(GoogleAuthProvider.getCredential(idToken, null), null, null);
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        ocupado(false);
+                        if (!(e instanceof GetCredentialCancellationException)) {
+                            Toast.makeText(PerfilActivity.this, getString(R.string.error_google), Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+    }
+
+    private void eliminarCuenta(AuthCredential credencial, AlertDialog dialogo, TextInputLayout til) {
+        ocupado(true);
+        if (escuchaSesion != null) {
+            escuchaSesion.remove();
+            escuchaSesion = null;
+        }
+        UsuariosFirestore.eliminarMiCuenta(credencial, new Resultado<Void>() {
+            @Override
+            public void ok(Void x) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (dialogo != null) {
+                    dialogo.dismiss();
+                }
+                new MaterialAlertDialogBuilder(PerfilActivity.this)
+                        .setTitle(R.string.perfil_eliminada_titulo)
+                        .setMessage(R.string.perfil_eliminada_mensaje)
+                        .setCancelable(false)
+                        .setPositiveButton(R.string.accion_entendido, (dd, w) -> Sesion.cerrar(PerfilActivity.this))
+                        .show();
+            }
+
+            @Override
+            public void error(Exception e) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                ocupado(false);
+                if (escuchaSesion == null) {
+                    escuchaSesion = Sesion.vigilar(PerfilActivity.this, null);
+                }
+                boolean credencialInvalida = e instanceof FirebaseAuthInvalidCredentialsException || e instanceof FirebaseAuthInvalidUserException;
+                if (til != null) {
+                    botonesDialogo(dialogo, true);
+                    til.setError(credencialInvalida ? getString(R.string.error_password_incorrecta) : UsuariosFirestore.mensajeError(PerfilActivity.this, e));
+                } else {
+                    Toast.makeText(PerfilActivity.this, credencialInvalida ? getString(R.string.error_google) : UsuariosFirestore.mensajeError(PerfilActivity.this, e), Toast.LENGTH_LONG).show();
+                }
+            }
+        });
     }
 
     private void botonesDialogo(AlertDialog d, boolean habilitar) {
