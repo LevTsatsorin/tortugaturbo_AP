@@ -7,7 +7,7 @@ import androidx.work.WorkManager;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseNetworkException;
-import com.google.firebase.auth.EmailAuthProvider;
+import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
@@ -110,12 +110,12 @@ public final class UsuariosFirestore {
         });
     }
 
-    public static void eliminarMiCuenta(String password, Resultado<Void> r) {
+    public static void eliminarMiCuenta(AuthCredential credencial, Resultado<Void> r) {
         AppExecutors.background().execute(() -> {
             try {
                 FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
                 String uid = user.getUid();
-                Tasks.await(user.reauthenticate(EmailAuthProvider.getCredential(user.getEmail(), password)), TIMEOUT_S, TimeUnit.SECONDS);
+                Tasks.await(user.reauthenticate(credencial), TIMEOUT_S, TimeUnit.SECONDS);
                 Context app = FirebaseApp.getInstance().getApplicationContext();
                 WorkManager.getInstance(app).cancelAllWork();
                 FirebaseFirestore db = FirebaseFirestore.getInstance();

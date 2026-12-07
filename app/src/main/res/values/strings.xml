@@ -45,6 +45,9 @@
     <string name="error_telefono_invalido">Teléfono inválido</string>
     <string name="error_password_invalida">Mínimo 6 caracteres, con letras y números</string>
     <string name="error_password_no_coincide">Las contraseñas no coinciden</string>
+    <string name="login_google">Continuar con Google</string>
+    <string name="login_o">o</string>
+    <string name="error_google">No se pudo ingresar con Google</string>
     <string name="login_lema">Lenta de nombre, turbo de corazón.</string>
     <string name="helper_email">ejemplo@correo.com</string>
     <string name="helper_password_login">Tu contraseña</string>
@@ -62,6 +65,7 @@
     <string name="perfil_eliminar">Eliminar mi cuenta</string>
     <string name="perfil_eliminar_titulo">Eliminar cuenta</string>
     <string name="perfil_eliminar_mensaje">Se van a borrar tu cuenta y todos tus envíos. Esta acción no se puede deshacer. Ingresá tu contraseña para confirmar.</string>
+    <string name="perfil_eliminar_google_mensaje">Se van a borrar tu cuenta y todos tus envíos. Esta acción no se puede deshacer. Elegí tu cuenta de Google para confirmar.</string>
     <string name="perfil_eliminar_confirmar">Eliminar</string>
     <string name="perfil_desactivar">Desactivar cuenta</string>
     <string name="perfil_desactivar_confirmar">Desactivar</string>
@@ -141,4 +145,6 @@
     <string name="perfil_foto_actualizada">Foto actualizada</string>
     <string name="perfil_foto_quitada">Foto quitada</string>
     <string name="perfil_foto_error">No se pudo procesar la imagen</string>
+    <string name="detalle_mapa_titulo">Recorrido</string>
+    <string name="detalle_mapa_descripcion">Mapa con el recorrido del envío desde el origen hasta el destino</string>
 </resources>
